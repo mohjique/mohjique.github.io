@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Matt Oh · Product Portfolio</title>
+<meta name="description" content="Matt Oh's product portfolio: Hitachi Datathon, Cortexa, QR Lock, d.ASH-ER and a Zoho CRM migration.">
+<meta property="og:title" content="Matt Oh · Product Portfolio">
+<meta property="og:image" content="assets/slide1.jpg">
+<link rel="preload" as="image" href="assets/slide1.jpg">
+<style>
+  :root { --bg:#0e1424; --ink:#e9ecf5; --dim:rgba(233,236,245,.45); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; background:var(--bg); color:var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow:hidden; -webkit-tap-highlight-color:transparent; }
+  .wrap { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:12px; }
+  /* 16:9 stage that fits the viewport (leaving room for the nav bar) */
+  .stage { position:relative; width:min(100vw - 24px, (100vh - 80px) * 16 / 9); width:min(calc(100vw - 24px), calc((100dvh - 80px) * 16 / 9));
+    aspect-ratio:16/9; overflow:hidden; border-radius:10px; box-shadow:0 20px 60px rgba(0,0,0,.45); background:#000; touch-action:pan-y; }
+  .track { display:flex; height:100%; transition:transform .45s cubic-bezier(.22,.7,.2,1); will-change:transform; }
+  .slide { position:relative; flex:0 0 100%; height:100%; user-select:none; }
+  .slide > img { width:100%; height:100%; display:block; pointer-events:none; -webkit-user-drag:none; }
+  .slide video { position:absolute; object-fit:cover; display:block; pointer-events:none; background:transparent; }
+  .arrow { position:absolute; top:50%; transform:translateY(-50%); width:48px; height:48px; border-radius:50%;
+    border:0; background:rgba(14,20,36,.55); color:#fff; font-size:22px; cursor:pointer; opacity:0; transition:opacity .2s, background .2s;
+    display:grid; place-items:center; backdrop-filter:blur(4px); }
+  .arrow:hover { background:rgba(14,20,36,.8); }
+  .arrow:focus-visible { opacity:1; outline:2px solid #8db3ee; }
+  .stage:hover .arrow { opacity:1; }
+  .arrow[disabled] { visibility:hidden; }
+  .prev { left:14px; } .next { right:14px; }
+  .bar { display:flex; align-items:center; gap:18px; font-size:13px; color:var(--dim); letter-spacing:.04em; }
+  .dots { display:flex; gap:8px; }
+  .dot { width:9px; height:9px; border-radius:50%; border:0; background:var(--dim); cursor:pointer; transition:transform .2s, background .2s; padding:0; }
+  .dot[aria-current="true"] { background:#8db3ee; transform:scale(1.35); }
+  .dot:focus-visible { outline:2px solid #8db3ee; outline-offset:3px; }
+  .count { min-width:42px; text-align:center; font-variant-numeric:tabular-nums; }
+  .fs { background:none; border:1px solid var(--dim); color:var(--dim); border-radius:6px; padding:4px 9px; font:inherit; cursor:pointer; }
+  .fs:hover { color:var(--ink); border-color:var(--ink); }
+  .hint { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); font-size:12px; color:#fff;
+    background:rgba(14,20,36,.6); padding:6px 12px; border-radius:20px; transition:opacity .6s; pointer-events:none; }
+  @media (hover:none) { .arrow { display:none; } .fs { display:none; } }
+  @media (prefers-reduced-motion:reduce) { .track { transition:none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" id="stage" aria-roledescription="carousel" aria-label="Product portfolio slides">
+    <div class="track" id="track"></div>
+    <button class="arrow prev" id="prev" aria-label="Previous slide">&#8249;</button>
+    <button class="arrow next" id="next" aria-label="Next slide">&#8250;</button>
+    <div class="hint" id="hint">Swipe or use ← → keys</div>
+  </div>
+  <div class="bar">
+    <div class="dots" id="dots" role="tablist"></div>
+    <span class="count" id="count">1 / 6</span>
+    <button class="fs" id="fs" title="Fullscreen (F)">⛶ Fullscreen</button>
+  </div>
+</div>
+
+<script>
+// Positions come straight from the Canva file (1920×1080 page).
+const SLIDES = [
+  { img:'slide1.jpg', alt:'Title slide: Matt Oh, product portfolio' },
+  { img:'slide2.jpg', alt:'01 Hitachi Datathon Challenge, 4th place',
+    video:{ src:'hitachi.mp4', poster:'hitachi-poster.jpg', left:990, top:126, width:920, height:577 } },
+  { img:'slide3.jpg', alt:'02 Cortexa care management platform, TAMU tidalBYTE',
+    video:{ src:'cortexa.mp4', poster:'cortexa-poster.jpg', left:960, top:126, width:960, height:480 } },
+  { img:'slide4.jpg', alt:'03 QR Lock' },
+  { img:'slide5.jpg', alt:'04 d.ASH-ER' },
+  { img:'slide6.jpg', alt:'05 Zoho CRM migration for a nonprofit, 180 Degrees Consulting' },
+];
+const W = 1920, H = 1080, pct = (v, t) => (v / t * 100) + '%';
+const track = document.getElementById('track'), dots = document.getElementById('dots');
+const count = document.getElementById('count'), prev = document.getElementById('prev'), next = document.getElementById('next');
+const videos = [];
+
+SLIDES.forEach((s, i) => {
+  const el = document.createElement('section');
+  el.className = 'slide';
+  el.setAttribute('aria-roledescription', 'slide');
+  el.setAttribute('aria-label', `${i + 1} of ${SLIDES.length}`);
+  const img = new Image();
+  img.src = 'assets/' + s.img; img.alt = s.alt; img.decoding = 'async';
+  if (i > 1) img.loading = 'lazy';
+  el.appendChild(img);
+  if (s.video) {
+    const v = document.createElement('video');
+    Object.assign(v, { muted:true, loop:true, playsInline:true, preload: i <= 2 ? 'auto' : 'metadata' });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.poster = 'assets/' + s.video.poster; v.src = 'assets/' + s.video.src;
+    const b = s.video;
+    Object.assign(v.style, { left:pct(b.left, W), top:pct(b.top, H), width:pct(b.width, W), height:pct(b.height, H) });
+    el.appendChild(v); videos[i] = v;
+  }
+  track.appendChild(el);
+  const d = document.createElement('button');
+  d.className = 'dot'; d.setAttribute('role', 'tab'); d.setAttribute('aria-label', `Go to slide ${i + 1}`);
+  d.onclick = () => go(i);
+  dots.appendChild(d);
+});
+
+let cur = 0;
+function go(i, fromHash) {
+  cur = Math.max(0, Math.min(SLIDES.length - 1, i));
+  track.style.transform = `translateX(${-cur * 100}%)`;
+  [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === cur));
+  count.textContent = `${cur + 1} / ${SLIDES.length}`;
+  prev.disabled = cur === 0; next.disabled = cur === SLIDES.length - 1;
+  videos.forEach((v, j) => {
+    if (!v) return;
+    if (j === cur) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause();
+  });
+  if (!fromHash) history.replaceState(null, '', '#' + (cur + 1));
+}
+prev.onclick = () => go(cur - 1);
+next.onclick = () => go(cur + 1);
+
+document.addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(SLIDES.length - 1);
+  else if (e.key.toLowerCase() === 'f') toggleFs();
+});
+
+// Swipe / drag
+const stage = document.getElementById('stage');
+let sx = null, sy = null, dx = 0;
+stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; sx = e.clientX; sy = e.clientY; dx = 0; track.style.transition = 'none'; });
+stage.addEventListener('pointermove', e => {
+  if (sx === null) return;
+  dx = e.clientX - sx;
+  if (Math.abs(dx) > Math.abs(e.clientY - sy)) track.style.transform = `translateX(calc(${-cur * 100}% + ${dx}px))`;
+});
+const end = () => {
+  if (sx === null) return;
+  track.style.transition = '';
+  const th = stage.clientWidth * 0.12;
+  if (dx < -th) go(cur + 1); else if (dx > th) go(cur - 1); else go(cur);
+  sx = null;
+};
+stage.addEventListener('pointerup', end);
+stage.addEventListener('pointercancel', end);
+stage.addEventListener('pointerleave', end);
+
+function toggleFs() {
+  if (!document.fullscreenElement) (document.documentElement.requestFullscreen?.() || Promise.resolve()).catch(() => {});
+  else document.exitFullscreen();
+}
+document.getElementById('fs').onclick = toggleFs;
+
+window.addEventListener('hashchange', () => go(parseInt(location.hash.slice(1), 10) - 1 || 0, true));
+go((parseInt(location.hash.slice(1), 10) || 1) - 1, true);
+if (matchMedia('(hover:none)').matches) document.getElementById('hint').textContent = 'Swipe to browse · rotate for a bigger view';
+setTimeout(() => document.getElementById('hint').style.opacity = 0, 3500);
+</script>
+</body>
+</html>

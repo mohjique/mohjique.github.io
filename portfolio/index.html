@@ -64,11 +64,13 @@
 const SLIDES = [
   { img:'slide1.jpg', alt:'Title slide: Matt Oh, product portfolio' },
   { img:'slide2.jpg', alt:'01 Hitachi Datathon Challenge, 4th place',
-    video:{ src:'hitachi.mp4', poster:'hitachi-poster.jpg', left:990, top:126, width:920, height:577 } },
+    videos:[{ src:'hitachi.mp4', poster:'hitachi-poster.jpg', left:990, top:126, width:920, height:577 }] },
   { img:'slide3.jpg', alt:'02 Cortexa care management platform, TAMU tidalBYTE',
-    video:{ src:'cortexa.mp4', poster:'cortexa-poster.jpg', left:960, top:126, width:960, height:480 } },
-  { img:'slide4.jpg', alt:'03 QR Lock' },
-  { img:'slide5.jpg', alt:'04 d.ASH-ER' },
+    videos:[{ src:'cortexa.mp4', poster:'cortexa-poster.jpg', left:960, top:126, width:960, height:480 }] },
+  { img:'slide4.jpg', alt:'03 QR Lock personal app' },
+  { img:'slide5.jpg', alt:'04 d.ASH-ER face animations, dConstruct Robotics',
+    videos:[{ src:'sleepy.mp4', poster:'sleepy-poster.jpg', left:1010, top:143, width:411, height:247, radius:'10% / 16.667%' },
+            { src:'ragemeter.mp4', poster:'ragemeter-poster.jpg', left:1459, top:143, width:411, height:247, radius:'10% / 16.667%' }] },
   { img:'slide6.jpg', alt:'05 Zoho CRM migration for a nonprofit, 180 Degrees Consulting' },
 ];
 const W = 1920, H = 1080, pct = (v, t) => (v / t * 100) + '%';
@@ -85,15 +87,14 @@ SLIDES.forEach((s, i) => {
   img.src = 'assets/' + s.img; img.alt = s.alt; img.decoding = 'async';
   if (i > 1) img.loading = 'lazy';
   el.appendChild(img);
-  if (s.video) {
+  (s.videos || []).forEach(b => {
     const v = document.createElement('video');
     Object.assign(v, { muted:true, loop:true, playsInline:true, preload: i <= 2 ? 'auto' : 'metadata' });
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-    v.poster = 'assets/' + s.video.poster; v.src = 'assets/' + s.video.src;
-    const b = s.video;
-    Object.assign(v.style, { left:pct(b.left, W), top:pct(b.top, H), width:pct(b.width, W), height:pct(b.height, H) });
-    el.appendChild(v); videos[i] = v;
-  }
+    v.poster = 'assets/' + b.poster; v.src = 'assets/' + b.src;
+    Object.assign(v.style, { left:pct(b.left, W), top:pct(b.top, H), width:pct(b.width, W), height:pct(b.height, H), borderRadius:b.radius || '0' });
+    el.appendChild(v); (videos[i] ||= []).push(v);
+  });
   track.appendChild(el);
   const d = document.createElement('button');
   d.className = 'dot'; d.setAttribute('role', 'tab'); d.setAttribute('aria-label', `Go to slide ${i + 1}`);
@@ -108,10 +109,9 @@ function go(i, fromHash) {
   [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === cur));
   count.textContent = `${cur + 1} / ${SLIDES.length}`;
   prev.disabled = cur === 0; next.disabled = cur === SLIDES.length - 1;
-  videos.forEach((v, j) => {
-    if (!v) return;
+  videos.forEach((vs, j) => (vs || []).forEach(v => {
     if (j === cur) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause();
-  });
+  }));
   if (!fromHash) history.replaceState(null, '', '#' + (cur + 1));
 }
 prev.onclick = () => go(cur - 1);
